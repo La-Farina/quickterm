@@ -1,0 +1,45 @@
+[package]
+name = "quickterm"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "A lightweight Rust terminal emulator with native QGSP graphics"
+repository = "https://github.com/La-Farina/quickterm"
+readme = "README.md"
+publish = false
+
+[dependencies]
+qgsp = { git = "https://github.com/La-Farina/qgsp.git", rev = "27007bdca39f17a00d4bda370bcb73b8615acced" }
+fontdue = "=0.9.4"
+memchr = "2"
+miniquad = "=0.4.11"
+portable-pty = "=0.9.0"
+rustix = { version = "1", features = ["event", "fs", "mm", "termios"] }
+tempfile = "3"
+vt100 = "=0.16.2"
+x11rb = { version = "=0.13.2", features = ["render", "shm"], optional = true }
+
+[features]
+default = ["native", "lite"]
+native = []
+lite = ["native", "dep:x11rb"]
+
+[patch.crates-io]
+vt100 = { path = "vendor/vt100" }
+vte = { path = "vendor/vte" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.turbo]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+incremental = false

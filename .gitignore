@@ -1,0 +1,6 @@
+/target/
+*.profraw
+*.profdata
+*.log
+/examples/test.png
+/examples/demo.gif
