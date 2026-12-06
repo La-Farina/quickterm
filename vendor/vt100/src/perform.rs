@@ -99,7 +99,15 @@ impl<CB: crate::callbacks::Callbacks> vte::Perform for WrappedScreen<CB> {
                 'E' => self.screen.cnl(canonicalize_params_1(params, 1)),
                 'F' => self.screen.cpl(canonicalize_params_1(params, 1)),
                 'G' => self.screen.cha(canonicalize_params_1(params, 1)),
-                'H' => self.screen.cup(canonicalize_params_2(params, 1, 1)),
+                // HVP (CSI f) has the same positioning semantics as CUP (CSI H).
+                'H' | 'f' => self.screen.cup(canonicalize_params_2(params, 1, 1)),
+                // ANSI save/restore cursor, used by full-screen TUIs.
+                's' if params.len() == 1 && canonicalize_params_1(params, 0) == 0 => {
+                    self.screen.decsc();
+                }
+                'u' if params.len() == 1 && canonicalize_params_1(params, 0) == 0 => {
+                    self.screen.decrc();
+                }
                 'J' => self.screen.ed(canonicalize_params_1(params, 0), unhandled),
                 'K' => self.screen.el(canonicalize_params_1(params, 0), unhandled),
                 'L' => self.screen.il(canonicalize_params_1(params, 1)),

@@ -12,8 +12,9 @@ use std::sync::Arc;
 const ATLAS: u32 = 1024;
 const BATCH: usize = 4096;
 
-const BG: [f32; 4] = [0.045, 0.05, 0.06, 1.0];
-const FG: [f32; 4] = [0.88, 0.90, 0.92, 1.0];
+fn rgba(c:u32)->[f32;4] { [(c>>16) as f32/255.0, ((c>>8)&255) as f32/255.0, (c&255) as f32/255.0, 1.0] }
+fn theme_bg()->[f32;4] { rgba(crate::theme::active().bg) }
+fn theme_fg()->[f32;4] { rgba(crate::theme::active().fg) }
 
 const WHITE_UV: [f32; 4] = [
     0.5 / ATLAS as f32,
@@ -401,14 +402,14 @@ impl Gpu {
                 let x = col as f32 * cw;
                 let y = row as f32 * ch;
 
-                let mut fg = color(cell.fgcolor(), FG);
-                let mut bg = color(cell.bgcolor(), BG);
+                let mut fg = color(cell.fgcolor(), theme_fg());
+                let mut bg = color(cell.bgcolor(), theme_bg());
 
                 if cell.inverse() {
                     std::mem::swap(&mut fg, &mut bg);
                 }
 
-                if bg != BG {
+                if bg != theme_bg() {
                     quad(&mut self.backgrounds, [x, y, cw, ch], WHITE_UV, bg);
                 }
 
@@ -454,12 +455,12 @@ impl Gpu {
                 &mut self.foregrounds,
                 [c as f32 * cw, r as f32 * ch + ch - 2.0, cw, 2.0],
                 WHITE_UV,
-                FG,
+                rgba(crate::theme::active().cursor),
             );
         }
 
         self.ctx
-            .begin_default_pass(PassAction::clear_color(BG[0], BG[1], BG[2], 1.0));
+            .begin_default_pass(PassAction::clear_color(theme_bg()[0], theme_bg()[1], theme_bg()[2], 1.0));
 
         self.ctx.apply_pipeline(&self.pipeline);
 
@@ -596,45 +597,7 @@ fn batch(
     }
 }
 
-pub(super) fn color(value: vt100::Color, default: [f32; 4]) -> [f32; 4] {
-    let (r, g, b) = match value {
-        vt100::Color::Default => return default,
-
-        vt100::Color::Rgb(r, g, b) => (r, g, b),
-
-        vt100::Color::Idx(i) => {
-            const ANSI: [(u8, u8, u8); 16] = [
-                (0, 0, 0),
-                (205, 49, 49),
-                (13, 188, 121),
-                (229, 229, 16),
-                (36, 114, 200),
-                (188, 63, 188),
-                (17, 168, 205),
-                (229, 229, 229),
-                (102, 102, 102),
-                (241, 76, 76),
-                (35, 209, 139),
-                (245, 245, 67),
-                (59, 142, 234),
-                (214, 112, 214),
-                (41, 184, 219),
-                (255, 255, 255),
-            ];
-
-            if i < 16 {
-                ANSI[i as usize]
-            } else if i < 232 {
-                let n = (i - 16) as usize;
-                let levels = [0, 95, 135, 175, 215, 255];
-
-                (levels[n / 36], levels[n / 6 % 6], levels[n % 6])
-            } else {
-                let gray = 8 + (i - 232) * 10;
-                (gray, gray, gray)
-            }
-        }
-    };
-
-    [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]
+pub(super) fn color(value: vt100::Color, default: [f32;4]) -> [f32;4] {
+    if matches!(value, vt100::Color::Default) { return default; }
+    rgba(crate::theme::color(value, 0))
 }

@@ -66,7 +66,7 @@ impl super::Display {
         };
         if reset {
             d.cells.resize(usize::from(rows) * cols_us, 0);
-            self.fill(BG, 0, 0, self.width, self.height)?;
+            self.fill(theme_bg(), 0, 0, self.width, self.height)?;
         }
         d.scratch.resize(cols_us, 0);
         let mut pending = None;
@@ -94,7 +94,7 @@ impl super::Display {
                 if let Some((r, c)) = cursor {
                     if r == row {
                         self.fill(
-                            FG,
+                            crate::theme::active().cursor,
                             (u32::from(c) * self.cell_w) as i16,
                             (u32::from(r + 1) * self.cell_h).saturating_sub(2) as i16,
                             self.cell_w as u16,
@@ -157,7 +157,7 @@ impl super::Display {
         let y = (u32::from(row) * self.cell_h) as i16;
         let mut start = 0;
         if !reset {
-            self.fill(BG, 0, y, self.width, self.cell_h as u16)?;
+            self.fill(theme_bg(), 0, y, self.width, self.cell_h as u16)?;
         }
         // Exact color runs: restore backgrounds before any foreground glyphs.
         while start < cells.len() {
@@ -166,7 +166,7 @@ impl super::Display {
             while end < cells.len() && background(cells[end]) == bg {
                 end += 1;
             }
-            if bg != BG {
+            if bg != theme_bg() {
                 self.fill(
                     bg,
                     (start as u32 * self.cell_w) as i16,

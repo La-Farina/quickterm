@@ -29,8 +29,8 @@ use x11rb::wrapper::ConnectionExt as _;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
-const BG: u32 = 0x101114;
-const FG: u32 = 0xe0e4ea;
+#[inline] fn theme_bg() -> u32 { crate::theme::active().bg }
+#[inline] fn theme_fg() -> u32 { crate::theme::active().fg }
 
 struct CachedImage {
     shm_segment: Option<u32>,
@@ -122,7 +122,27 @@ impl Display {
         let gc = conn.generate_id()?;
         let font = conn.generate_id()?;
 
-        let font_name = std::env::var("QGSP_XFONT").unwrap_or_else(|_| "fixed".into());
+        // X11 core fonts need a Unicode character encoding for PolyText16.
+        // Keep explicit user font settings, and fall back to fixed if the
+        // Unicode bitmap font package is not installed on this X server.
+        let font_name = std::env::var("QGSP_XFONT").unwrap_or_else(|_| {
+            [
+                "-misc-fixed-medium-r-semicondensed--13-120-75-75-c-60-iso10646-1",
+                "-misc-fixed-medium-r-normal--13-120-75-75-c-70-iso10646-1",
+            ]
+            .into_iter()
+            .find(|name| {
+                conn.list_fonts(1, name.as_bytes())
+                    .ok()
+                    .and_then(|cookie| cookie.reply().ok())
+                    .is_some_and(|reply| !reply.names.is_empty())
+            })
+            .unwrap_or("fixed")
+            .to_owned()
+        });
+        if std::env::var_os("QGSP_TRACE").is_some() {
+            eprintln!("QuickTerm X11 font: {font_name}");
+        }
 
         conn.open_font(font, font_name.as_bytes())?.check()?;
 
@@ -148,7 +168,7 @@ impl Display {
             0,
             WindowClass::INPUT_OUTPUT,
             visual,
-            &CreateWindowAux::new().background_pixel(BG).event_mask(
+            &CreateWindowAux::new().background_pixel(theme_bg()).event_mask(
                 EventMask::EXPOSURE
                     | EventMask::KEY_PRESS
                     | EventMask::BUTTON_PRESS
@@ -166,8 +186,8 @@ impl Display {
             &CreateGCAux::new()
                 .font(font)
                 .graphics_exposures(0)
-                .foreground(FG)
-                .background(BG),
+                .foreground(theme_fg())
+                .background(theme_bg()),
         )?
         .check()?;
 
@@ -640,7 +660,7 @@ impl Display {
 
         self.sync_images(graphics)?;
 
-        self.fill(BG, 0, 0, self.width, self.height)?;
+        self.fill(theme_bg(), 0, 0, self.width, self.height)?;
 
         let (rows, cols) = screen.size();
 
@@ -658,7 +678,7 @@ impl Display {
                     col += 1;
                 }
 
-                if bg != BG {
+                if bg != theme_bg() {
                     self.fill(
                         bg,
                         (u32::from(start) * self.cell_w) as i16,
@@ -781,7 +801,7 @@ impl Display {
             let (r, c) = screen.cursor_position();
 
             self.fill(
-                FG,
+                crate::theme::active().cursor,
                 (u32::from(c) * self.cell_w) as i16,
                 (u32::from(r + 1) * self.cell_h - 2) as i16,
                 self.cell_w as u16,
@@ -810,7 +830,7 @@ impl Display {
     #[inline]
     fn selection_colors(&self, screen: &vt100::Screen, row: u16, col: u16) -> (u32, u32) {
         if self.selection.contains(row, col) {
-            (0xffffff, 0x345d9d)
+            (crate::theme::active().selection_fg, crate::theme::active().selection_bg)
         } else {
             colors(screen, row, col)
         }
@@ -1019,11 +1039,11 @@ impl Display {
 
 fn colors(screen: &vt100::Screen, row: u16, col: u16) -> (u32, u32) {
     let Some(cell) = screen.cell(row, col) else {
-        return (FG, BG);
+        return (theme_fg(), theme_bg());
     };
 
-    let mut fg = rgb(cell.fgcolor(), FG);
-    let mut bg = rgb(cell.bgcolor(), BG);
+    let mut fg = rgb(cell.fgcolor(), theme_fg());
+    let mut bg = rgb(cell.bgcolor(), theme_bg());
 
     if cell.inverse() {
         std::mem::swap(&mut fg, &mut bg);
@@ -1032,21 +1052,7 @@ fn colors(screen: &vt100::Screen, row: u16, col: u16) -> (u32, u32) {
     (fg, bg)
 }
 
-fn rgb(color: vt100::Color, default: u32) -> u32 {
-    let rgba = super::gpu::color(
-        color,
-        [
-            ((default >> 16) & 255) as f32 / 255.0,
-            ((default >> 8) & 255) as f32 / 255.0,
-            (default & 255) as f32 / 255.0,
-            1.0,
-        ],
-    );
-
-    ((rgba[0] * 255.0).round() as u32) << 16
-        | ((rgba[1] * 255.0).round() as u32) << 8
-        | (rgba[2] * 255.0).round() as u32
-}
+fn rgb(color: vt100::Color, default: u32) -> u32 { crate::theme::color(color, default) }
 
 pub(super) fn run() -> Result<()> {
     let mut display = Display::new()?;

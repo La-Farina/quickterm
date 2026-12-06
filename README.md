@@ -1,6 +1,6 @@
 # QuickTerm
 
-**Version 0.1.0 · Experimental · Rust · GPL-3.0-or-later**
+**Version 0.1.1 · Experimental · Rust · GPL-3.0-or-later**
 
 QuickTerm is a lightweight terminal emulator for Linux/X11 with built-in [QGSP](https://github.com/La-Farina/qgsp) graphics. Its reference implementation comes from the Turbo VIII Full optimization work, with streaming GIF support.
 
@@ -51,6 +51,23 @@ GLIBC_TUNABLES=glibc.malloc.hugetlb=0:glibc.malloc.mmap_threshold=131072:glibc.m
 ```
 
 For the experimental OpenGL renderer instead, set `QGSP_GPU=1` and `QGSP_FONT` to a monospace font file. The OpenGL path is not the low-memory benchmark configuration.
+
+## Themes
+
+Run `quickterm --themes` for the interactive palette picker, or use:
+
+```sh
+quickterm --list-themes
+quickterm --theme forest
+quickterm --show-theme
+quickterm --theme-file my-theme.conf
+```
+
+Six built-in themes are included: quickterm, forest, midnight, amber, paper and mono. Custom themes can set foreground, background, cursor, selection colors and all 16 ANSI colors. The configuration is saved to `$XDG_CONFIG_HOME/quickterm/theme.conf` (default: `~/.config/quickterm/theme.conf`). Open a new QuickTerm window to apply a saved theme; live switching is not supported yet.
+
+## Terminal compatibility
+
+QuickTerm accepts both CUP (`CSI H`) and HVP (`CSI f`) cursor positioning and ANSI cursor save/restore (`CSI s/u`). These changes address repeated and misplaced output in full-screen TUIs such as btop. The X11 renderer prefers a Unicode-encoded core font when available. Full mouse reporting and complex Unicode shaping remain limitations.
 
 ## Performance
 
